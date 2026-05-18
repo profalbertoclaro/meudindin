@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17211f" />
+    <meta name="description" content="Aplicativo pessoal para controlar receitas, despesas, orçamentos e metas financeiras." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Clareza" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Clareza Financeira</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">CF</span>
+          <div>
+            <h1>Clareza Financeira</h1>
+            <p id="periodLabel">Resumo mensal</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <label class="field compact-field">
+            <span>Mês</span>
+            <input id="monthPicker" type="month" />
+          </label>
+          <button class="button button-secondary" id="exportCsv" type="button">
+            <span class="button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg>
+            </span>
+            Exportar
+          </button>
+          <label class="button button-secondary file-button" for="importCsv">
+            <span class="button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 21V9m0 0 4 4m-4-4-4 4M4 7V4h16v3"/></svg>
+            </span>
+            Importar
+            <input id="importCsv" type="file" accept=".csv,text/csv" />
+          </label>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="Seções do aplicativo">
+        <button class="tab is-active" type="button" data-tab="overview">Visão geral</button>
+        <button class="tab" type="button" data-tab="transactions">Transações</button>
+        <button class="tab" type="button" data-tab="budgets">Orçamentos</button>
+        <button class="tab" type="button" data-tab="goals">Metas</button>
+      </nav>
+
+      <main>
+        <section class="metrics-grid" aria-label="Indicadores do mês">
+          <article class="metric metric-balance">
+            <span>Saldo do mês</span>
+            <strong id="metricBalance">R$ 0,00</strong>
+            <small id="metricBalanceHint">Receitas menos despesas</small>
+          </article>
+          <article class="metric">
+            <span>Receitas</span>
+            <strong id="metricIncome">R$ 0,00</strong>
+            <small id="incomeCount">0 lançamentos</small>
+          </article>
+          <article class="metric">
+            <span>Despesas</span>
+            <strong id="metricExpense">R$ 0,00</strong>
+            <small id="expenseCount">0 lançamentos</small>
+          </article>
+          <article class="metric">
+            <span>Taxa de poupança</span>
+            <strong id="metricSavingsRate">0%</strong>
+            <small id="budgetStatus">Orçamento sob controle</small>
+          </article>
+        </section>
+
+        <section class="tab-panel is-active" id="overviewPanel" data-panel="overview">
+          <div class="content-grid">
+            <section class="panel span-8">
+              <div class="panel-heading">
+                <div>
+                  <h2>Fluxo do mês</h2>
+                  <p>Receitas, despesas e saldo acumulado</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="cashflowChart" aria-label="Gráfico de fluxo do mês"></canvas>
+              </div>
+            </section>
+
+            <section class="panel span-4">
+              <div class="panel-heading">
+                <div>
+                  <h2>Categorias</h2>
+                  <p>Maiores despesas do período</p>
+                </div>
+              </div>
+              <div id="categoryBreakdown" class="stacked-list"></div>
+            </section>
+
+            <section class="panel span-8">
+              <div class="panel-heading">
+                <div>
+                  <h2>Últimas transações</h2>
+                  <p>Lançamentos mais recentes do mês</p>
+                </div>
+                <button class="button button-ghost" type="button" data-go-tab="transactions">
+                  Nova transação
+                </button>
+              </div>
+              <div id="recentTransactions" class="transaction-table compact"></div>
+            </section>
+
+            <section class="panel span-4">
+              <div class="panel-heading">
+                <div>
+                  <h2>Saúde financeira</h2>
+                  <p>Leitura rápida do mês</p>
+                </div>
+              </div>
+              <div class="health-list" id="healthList"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="transactionsPanel" data-panel="transactions">
+          <div class="work-grid">
+            <section class="panel form-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2 id="transactionFormTitle">Nova transação</h2>
+                  <p>Registre entradas e saídas</p>
+                </div>
+              </div>
+
+              <form id="transactionForm" class="form-stack">
+                <div class="segmented-control" role="radiogroup" aria-label="Tipo de transação">
+                  <label>
+                    <input type="radio" name="type" value="income" checked />
+                    <span>Receita</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="type" value="expense" />
+                    <span>Despesa</span>
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span>Descrição</span>
+                  <input id="descriptionInput" name="description" type="text" placeholder="Ex.: Salário, mercado" autocomplete="off" required />
+                </label>
+
+                <div class="form-row">
+                  <label class="field">
+                    <span>Valor</span>
+                    <input id="amountInput" name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" required />
+                  </label>
+                  <label class="field">
+                    <span>Data</span>
+                    <input id="dateInput" name="date" type="date" required />
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span>Categoria</span>
+                  <select id="categoryInput" name="category" required></select>
+                </label>
+
+                <div class="form-actions">
+                  <button class="button button-primary" id="saveTransaction" type="submit">Salvar</button>
+                  <button class="button button-secondary" id="cancelEdit" type="button" hidden>Cancelar</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel list-panel">
+              <div class="panel-heading with-filters">
+                <div>
+                  <h2>Transações</h2>
+                  <p id="transactionListSummary">0 lançamentos</p>
+                </div>
+                <div class="filters">
+                  <label class="field search-field">
+                    <span>Buscar</span>
+                    <input id="searchInput" type="search" placeholder="Descrição ou categoria" />
+                  </label>
+                  <label class="field compact-field">
+                    <span>Tipo</span>
+                    <select id="typeFilter">
+                      <option value="all">Todos</option>
+                      <option value="income">Receitas</option>
+                      <option value="expense">Despesas</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <div id="transactionList" class="transaction-table"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="budgetsPanel" data-panel="budgets">
+          <div class="work-grid">
+            <section class="panel form-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Orçamento mensal</h2>
+                  <p>Defina limites por categoria</p>
+                </div>
+              </div>
+              <form id="budgetForm" class="form-stack">
+                <label class="field">
+                  <span>Categoria</span>
+                  <select id="budgetCategory"></select>
+                </label>
+                <label class="field">
+                  <span>Limite</span>
+                  <input id="budgetAmount" type="number" min="0" step="0.01" inputmode="decimal" required />
+                </label>
+                <button class="button button-primary" type="submit">Atualizar limite</button>
+              </form>
+            </section>
+
+            <section class="panel list-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Acompanhamento</h2>
+                  <p id="budgetSummary">Categorias com limite ativo</p>
+                </div>
+              </div>
+              <div id="budgetList" class="budget-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="goalsPanel" data-panel="goals">
+          <div class="work-grid">
+            <section class="panel form-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Nova meta</h2>
+                  <p>Planeje reservas e objetivos</p>
+                </div>
+              </div>
+              <form id="goalForm" class="form-stack">
+                <label class="field">
+                  <span>Nome</span>
+                  <input id="goalName" type="text" placeholder="Ex.: Reserva de emergência" required />
+                </label>
+                <div class="form-row">
+                  <label class="field">
+                    <span>Objetivo</span>
+                    <input id="goalTarget" type="number" min="0" step="0.01" inputmode="decimal" required />
+                  </label>
+                  <label class="field">
+                    <span>Guardado</span>
+                    <input id="goalSaved" type="number" min="0" step="0.01" inputmode="decimal" value="0" required />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Prazo</span>
+                  <input id="goalDeadline" type="date" />
+                </label>
+                <button class="button button-primary" type="submit">Criar meta</button>
+              </form>
+            </section>
+
+            <section class="panel list-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Metas financeiras</h2>
+                  <p id="goalSummary">0 metas cadastradas</p>
+                </div>
+              </div>
+              <div id="goalList" class="goal-list"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
